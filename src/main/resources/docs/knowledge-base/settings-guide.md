@@ -179,7 +179,7 @@ Formerly the **Other (AI Assistant)** tab; promoted to a top-level tab in the
 
 | Field | Default | Effect | Property |
 |-------|---------|--------|----------|
-| AI Provider | `OPENAI` | Provider: `OPENAI`, `ANTHROPIC`, `GEMINI`, `OLLAMA`, `AZURE_OPENAI`, or `CUSTOM` | `aiProvider` |
+| AI Provider | `OPENAI` | Provider: `OPENAI`, `ANTHROPIC`, `GEMINI`, `OLLAMA`, `AZURE_OPENAI`, `CUSTOM`, or one of the OpenAI-compatible presets (e.g. `OPENROUTER`, `AIMLAPI`, `GROQ`) | `aiProvider` |
 | Base URL | *(provider default)* | API base URL. Auto-filled when the provider changes. | `aiBaseUrl` |
 | API Key | *(stored in PasswordSafe)* | API key for the provider. Stored securely in IntelliJ's `PasswordSafe`. Required for `OPENAI`, `ANTHROPIC`, `GEMINI`, `AZURE_OPENAI`. Not required for `OLLAMA`. | *(not in Settings — stored in PasswordSafe)* |
 | Model | *(provider default)* | Model name (e.g., `gpt-4`, `claude-3-5-sonnet`, `llama3`) | `aiModel` |
@@ -192,7 +192,7 @@ Validates the current configuration by sending a minimal test request to the pro
 
 ### Auto-detect button
 
-Attempts to auto-detect the AI provider from the environment (checks for `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OLLAMA_HOST`, etc.).
+Attempts to auto-detect the AI provider from the environment (checks for `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AIMLAPI_API_KEY`, `OLLAMA_HOST`, etc.).
 
 ---
 

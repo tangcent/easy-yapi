@@ -148,6 +148,13 @@ class DefaultCredentialScanner(
                 baseUrl = endpoint
             )
         }
+        env["AIMLAPI_API_KEY"]?.takeIf { it.isNotBlank() }?.let {
+            hits += Hit(
+                provider = AiProvider.AIMLAPI,
+                sourceLabel = "env var AIMLAPI_API_KEY",
+                apiKey = it
+            )
+        }
         env["OLLAMA_HOST"]?.takeIf { it.isNotBlank() }?.let {
             // Ollama needs no key — its mere presence (even if pointing at the
             // default port) is a strong signal.

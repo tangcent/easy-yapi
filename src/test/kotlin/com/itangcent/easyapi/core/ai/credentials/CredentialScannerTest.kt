@@ -48,6 +48,29 @@ class CredentialScannerTest : EasyApiLightCodeInsightFixtureTestCase() {
         assertEquals(AiProvider.GEMINI, hit.provider)
     }
 
+    fun testEnvVarAimlapi() = runBlocking {
+        val scanner = scanner(env = mapOf("AIMLAPI_API_KEY" to "aiml-key"))
+        val hit = expectHit(scanner.scan())
+        assertEquals(AiProvider.AIMLAPI, hit.provider)
+        assertEquals("aiml-key", hit.apiKey)
+        assertEquals("env var AIMLAPI_API_KEY", hit.sourceLabel)
+        // No base URL override: the settings page falls back to the preset's
+        // https://api.aimlapi.com/v1.
+        assertNull(hit.baseUrl)
+    }
+
+    fun testEnvVarOpenAIStaysPrimaryOverAimlapi() = runBlocking {
+        val scanner = scanner(env = mapOf(
+            "OPENAI_API_KEY" to "sk-test-123",
+            "AIMLAPI_API_KEY" to "aiml-key"
+        ))
+        val result = scanner.scan()
+        assertTrue("expected MultipleFound", result is DetectionResult.MultipleFound)
+        val multi = result as DetectionResult.MultipleFound
+        assertEquals(AiProvider.OPENAI, multi.primary.provider)
+        assertEquals(listOf(AiProvider.AIMLAPI), multi.others.map { it.provider })
+    }
+
     fun testEnvVarAzureOpenAI() = runBlocking {
         val scanner = scanner(env = mapOf(
             "AZURE_OPENAI_API_KEY" to "azure-key",
