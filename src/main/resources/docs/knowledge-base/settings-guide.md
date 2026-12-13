@@ -179,12 +179,13 @@ Formerly the **Other (AI Assistant)** tab; promoted to a top-level tab in the
 
 | Field | Default | Effect | Property |
 |-------|---------|--------|----------|
-| AI Provider | `OPENAI` | Provider: `OPENAI`, `ANTHROPIC`, `GEMINI`, `OLLAMA`, `AZURE_OPENAI`, or `CUSTOM` | `aiProvider` |
-| Base URL | *(provider default)* | API base URL. Auto-filled when the provider changes. | `aiBaseUrl` |
-| API Key | *(stored in PasswordSafe)* | API key for the provider. Stored securely in IntelliJ's `PasswordSafe`. Required for `OPENAI`, `ANTHROPIC`, `GEMINI`, `AZURE_OPENAI`. Not required for `OLLAMA`. | *(not in Settings — stored in PasswordSafe)* |
-| Model | *(provider default)* | Model name (e.g., `gpt-4`, `claude-3-5-sonnet`, `llama3`) | `aiModel` |
+| AI Provider | `OPENAI` | Any provider in `AiProvider`: OpenAI, Anthropic, Google Gemini, Azure OpenAI, Ollama, OpenRouter, DeepSeek, Groq, Mistral, xAI, Moonshot/Kimi, Zhipu GLM, Alibaba DashScope (Qwen), Volcengine Ark (Doubao), SiliconFlow, and more OpenAI-compatible hosts. Use `Custom (OpenAI-compatible)` for a LiteLLM proxy or any other compatible server. | `aiProvider` |
+| Base URL | *(provider default)* | API base URL. Auto-filled when the provider changes. Anthropic and Gemini leave it blank because their SDK owns the endpoint; Azure OpenAI requires the per-resource endpoint. | `aiBaseUrl` |
+| API Key | *(stored in PasswordSafe)* | API key for the provider. Stored securely in IntelliJ's `PasswordSafe`. Not required for `Ollama`, `LM Studio`, or a keyless `Custom` server. | *(not in Settings — stored in PasswordSafe)* |
+| Model | *(provider default)* | Model name (e.g., `gpt-5.4-mini`, `claude-haiku-5-5`, `gemini-3.8-flash`, `qwen3`). Azure OpenAI expects the deployment name. | `aiModel` |
 | Request Timeout | `60` (seconds) | Per-request timeout for AI API calls | `aiRequestTimeoutSec` |
 | Max Requests | `100` | The maximum number of requests to allow per-turn when using an agent. When the limit is reached, will ask to confirm to continue. | `aiMaxRequests` |
+| Context Window | *(provider default)* | Model context window in tokens; used to derive how much conversation history the agent keeps. Auto-filled from the provider and editable. | `aiContextWindow` |
 
 ### Test Connection button
 
@@ -192,7 +193,13 @@ Validates the current configuration by sending a minimal test request to the pro
 
 ### Auto-detect button
 
-Attempts to auto-detect the AI provider from the environment (checks for `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OLLAMA_HOST`, etc.).
+Scans the local device for credentials, in this order:
+
+1. **Environment variables** — in priority order: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` / `GOOGLE_API_KEY`, `DEEPSEEK_API_KEY`, `MOONSHOT_API_KEY` / `KIMI_API_KEY`, `ZHIPU_API_KEY` / `ZHIPUAI_API_KEY`, `GROQ_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY`, `DEEPINFRA_API_KEY`, `PERPLEXITY_API_KEY`, `CEREBRAS_API_KEY`, `NEBIUS_API_KEY`, `SAMBANOVA_API_KEY`, `DASHSCOPE_API_KEY`, `ARK_API_KEY`, `SILICONFLOW_API_KEY`, `AZURE_AI_API_KEY`, `GITHUB_MODELS_TOKEN`, `AZURE_OPENAI_API_KEY` (+ `AZURE_OPENAI_ENDPOINT`), and `OLLAMA_HOST`. `GITHUB_TOKEN` is deliberately ignored — it is the gh CLI's token and would hijack the result on most developer machines.
+2. **CLI tool configs** — Codex CLI (`~/.codex/auth.json`), Claude Code (`~/.claude/.credentials.json`, API keys only — its OAuth token is not usable as an API key), plain OpenAI/Gemini key files, and the legacy Cursor JSON on macOS/Windows/Linux.
+3. **Local servers** — Ollama (`:11434`), LM Studio (`:1234`), LiteLLM (`:4000`), and vLLM (`:8000`, also requires its `/version` endpoint so a dev server on the same port is not mistaken for vLLM).
+
+When several credentials are found, the highest-priority one is pre-filled and the others are listed in the status line so you can switch manually. Local servers have no default model, so fill in the model name before clicking Apply.
 
 ---
 

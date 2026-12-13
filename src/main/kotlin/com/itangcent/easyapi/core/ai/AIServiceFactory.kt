@@ -33,10 +33,13 @@ object AIServiceFactory {
 .build()
 
             AiProvider.OLLAMA -> OllamaChatModel.builder()
-.baseUrl(settings.baseUrl)
-.modelName(settings.model)
-.timeout(timeout)
-.build()
+                // The Ollama SDK appends `/api/chat` itself, so the base URL is
+                // the server root. Strip a trailing `/v1` left behind by older
+                // installs (which used to persist the OpenAI-compatible path).
+                .baseUrl(settings.baseUrl.trimEnd('/').removeSuffix("/v1").ifBlank { "http://localhost:11434" })
+                .modelName(settings.model)
+                .timeout(timeout)
+                .build()
 
             AiProvider.AZURE_OPENAI -> AzureOpenAiChatModel.builder()
 .apiKey(settings.apiKey)
@@ -47,14 +50,19 @@ object AIServiceFactory {
 
             // All remaining providers speak the OpenAI Chat Completions protocol
             // and are served by the OpenAI client with a provider-specific baseUrl.
-            else -> OpenAiChatModel.builder()
-                // Local / keyless servers (Ollama-compatible hosts, LiteLLM proxy,
-                // LM Studio) still need a non-blank key for the OpenAI client.
-.apiKey(settings.apiKey.ifBlank { "dummy" })
-.baseUrl(settings.baseUrl)
-.modelName(settings.model)
-.timeout(timeout)
-.build()
+            else -> {
+                check(settings.provider.openAiCompatible) {
+                    "${settings.provider} has no dedicated SDK and is not OpenAI-compatible"
+                }
+                OpenAiChatModel.builder()
+                    // Local / keyless servers (Ollama-compatible hosts, LiteLLM proxy,
+                    // LM Studio) still need a non-blank key for the OpenAI client.
+                    .apiKey(settings.apiKey.ifBlank { "dummy" })
+                    .baseUrl(settings.baseUrl)
+                    .modelName(settings.model)
+                    .timeout(timeout)
+                    .build()
+            }
         }
         return LangChain4jAIService(model, settings)
     }

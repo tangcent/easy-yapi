@@ -11,8 +11,9 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * HEAD-probe abstraction for the credential scanner.
  *
- * Used to detect running local servers (Ollama on 11434, LiteLLM on 4000)
- * without recovering any key — those providers need no API key.
+ * Used to detect running local servers (Ollama on 11434, LM Studio on 1234,
+ * LiteLLM on 4000, vLLM on 8000) without recovering any key — those providers
+ * need no API key.
  *
  * Note: the SAM has no default for [timeoutMs] because Kotlin forbids
  * defaults on functional-interface abstract methods. Callers pass the
