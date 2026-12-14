@@ -43,22 +43,37 @@ data class AiRuntimeConfig(
          */
         fun load(project: Project): AiRuntimeConfig? {
             val s = project.settings<AiSettings>()
-            val provider = runCatching { AiProvider.valueOf(s.aiProvider) }
+            return resolve(s, AiApiKeyStore.loadApiKey())
+        }
+
+        /**
+         * Resolves [settings] + [apiKey] into a runtime config. Split out from
+         * [load] so the field fallbacks are unit-testable without a project or
+         * `PasswordSafe`.
+         *
+         * A blank base URL means "let the provider SDK choose": Anthropic and
+         * Gemini own their endpoint, so they keep an empty base URL. Only
+         * providers with [AiProvider.requiresBaseUrl] (Azure OpenAI) demand
+         * one from the user.
+         */
+        internal fun resolve(settings: AiSettings, apiKey: String): AiRuntimeConfig? {
+            val provider = runCatching { AiProvider.valueOf(settings.aiProvider) }
                 .getOrDefault(AiProvider.OPENAI)
-            val baseUrl = s.aiBaseUrl.takeIf { it.isNotBlank() }
-                ?: provider.defaultBaseUrl ?: return null
-            val apiKey = AiApiKeyStore.loadApiKey()
+            val baseUrl = settings.aiBaseUrl.takeIf { it.isNotBlank() }
+                ?: provider.defaultBaseUrl
+                ?: ""
+            if (provider.requiresBaseUrl && baseUrl.isBlank()) return null
             if (provider.requiresApiKey && apiKey.isBlank()) return null
-            val model = s.aiModel.takeIf { it.isNotBlank() }
+            val model = settings.aiModel.takeIf { it.isNotBlank() }
                 ?: provider.defaultModel ?: return null
             // A legacy persisted `0` (the old "Auto" sentinel, before the
             // default became DEFAULT_CONTEXT_WINDOW) is treated as the
             // provider's per-model default so old installs migrate cleanly.
-            val contextWindow = s.aiContextWindow.takeIf { it > 0 }
+            val contextWindow = settings.aiContextWindow.takeIf { it > 0 }
                 ?: provider.contextWindow
             return AiRuntimeConfig(
                 provider, baseUrl, apiKey, model,
-                s.aiRequestTimeoutSec, s.aiMaxRequests, contextWindow
+                settings.aiRequestTimeoutSec, settings.aiMaxRequests, contextWindow
             )
         }
     }

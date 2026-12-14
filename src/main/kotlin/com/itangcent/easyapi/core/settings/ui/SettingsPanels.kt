@@ -750,7 +750,7 @@ class AiAssistantSection : SettingsPanel<AiSettings> {
 
     private val providerCombo = ComboBox(AiProvider.values().map { it.displayName }.toTypedArray()).apply {
         toolTipText =
-            "Pick your LLM provider. Use 'Custom (OpenAI-compatible)' for a LiteLLM proxy, LM Studio, or vLLM."
+            "Pick your LLM provider. Use 'Custom (OpenAI-compatible)' for a LiteLLM proxy, vLLM, or any other compatible host."
     }
     private val baseUrlField = JBTextField().apply {
         columns = 28
@@ -1122,7 +1122,8 @@ class AiAssistantSection : SettingsPanel<AiSettings> {
             is DetectionResult.Hit -> {
                 preFillFromHit(result)
                 setStatus(
-                    "Detected ${result.provider.displayName} from ${result.sourceLabel}. Click Apply to save.",
+                    "Detected ${result.provider.displayName} from ${result.sourceLabel}. " +
+                            "Click Apply to save.${modelHint()}",
                     ok = true
                 )
             }
@@ -1132,12 +1133,20 @@ class AiAssistantSection : SettingsPanel<AiSettings> {
                 val others = result.others.joinToString(", ") { "${it.provider.displayName} (${it.sourceLabel})" }
                 setStatus(
                     "Detected ${result.primary.provider.displayName} from ${result.primary.sourceLabel}. " +
-                            "Also found: $others. Apply to save, or switch provider manually.",
+                            "Also found: $others. Apply to save, or switch provider manually.${modelHint()}",
                     ok = true
                 )
             }
         }
     }
+
+    /**
+     * Local servers (LM Studio, vLLM) have no default model, so a detected
+     * credential can still leave the form unusable. Point that out in the
+     * status line instead of silently letting Apply save an empty model.
+     */
+    private fun modelHint(): String =
+        if (modelField.text.isBlank()) " Enter the model name before clicking Apply." else ""
 
     private fun preFillFromHit(hit: DetectionResult.Hit) {
         suppressUserEditedListeners = true

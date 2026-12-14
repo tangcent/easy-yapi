@@ -62,14 +62,34 @@ class AiAssistantSectionAutoDetectTest : EasyApiLightCodeInsightFixtureTestCase(
                 provider = AiProvider.OLLAMA,
                 sourceLabel = "Ollama on :11434",
                 apiKey = null,
-                baseUrl = "http://localhost:11434/v1",
+                baseUrl = "http://localhost:11434",
                 model = null
             )
         )
         assertEquals(AiProvider.OLLAMA, section.currentProviderForTest())
         // No key — Ollama doesn't need one.
         assertEquals("", section.apiKeyText())
-        assertEquals("http://localhost:11434/v1", section.baseUrlText())
+        assertEquals("http://localhost:11434", section.baseUrlText())
+    }
+
+    fun testLocalServerWithoutDefaultModelAsksForOne() {
+        val section = freshSection()
+        section.applyDetectionResultForTest(
+            DetectionResult.Hit(
+                provider = AiProvider.LM_STUDIO,
+                sourceLabel = "LM Studio on :1234",
+                apiKey = null,
+                baseUrl = "http://localhost:1234/v1",
+                model = null
+            )
+        )
+        assertEquals(AiProvider.LM_STUDIO, section.currentProviderForTest())
+        assertEquals("", section.modelText())
+        // Without a model the config cannot resolve, so the status must say so.
+        assertTrue(
+            "status should ask for a model; got: ${section.statusTextForTest()}",
+            section.statusTextForTest().contains("Enter the model name")
+        )
     }
 
     fun testUserEditedFieldsAreRespected() {

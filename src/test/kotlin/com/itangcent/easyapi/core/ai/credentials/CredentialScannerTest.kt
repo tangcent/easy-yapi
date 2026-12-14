@@ -68,11 +68,101 @@ class CredentialScannerTest : EasyApiLightCodeInsightFixtureTestCase() {
         assertEquals("http://gpu-box:11434", hit.baseUrl)
     }
 
+    fun testEnvVarOllamaHostWithoutSchemeIsNormalized() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("OLLAMA_HOST" to "127.0.0.1:11434")).scan())
+        assertEquals(AiProvider.OLLAMA, hit.provider)
+        assertEquals("http://127.0.0.1:11434", hit.baseUrl)
+    }
+
+    fun testEnvVarOllamaHostWithV1IsNormalized() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("OLLAMA_HOST" to "http://localhost:11434/v1/")).scan())
+        assertEquals(AiProvider.OLLAMA, hit.provider)
+        assertEquals("http://localhost:11434", hit.baseUrl)
+    }
+
+    fun testBlankOllamaHostFallsBackToLocalProbe() = runBlocking {
+        val httpProbe = FakeLocalhostHttpProbe(reachable = mapOf("http://localhost:11434" to true))
+        val hit = expectHit(scanner(env = mapOf("OLLAMA_HOST" to "  "), httpProbe = httpProbe).scan())
+        assertEquals(AiProvider.OLLAMA, hit.provider)
+        assertEquals("http://localhost:11434", hit.baseUrl)
+    }
+
+    fun testEnvVarDeepSeek() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("DEEPSEEK_API_KEY" to "sk-deepseek")).scan())
+        assertEquals(AiProvider.DEEPSEEK, hit.provider)
+        assertEquals("sk-deepseek", hit.apiKey)
+        assertEquals("env var DEEPSEEK_API_KEY", hit.sourceLabel)
+    }
+
+    fun testEnvVarMoonshot() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("MOONSHOT_API_KEY" to "sk-kimi")).scan())
+        assertEquals(AiProvider.MOONSHOT, hit.provider)
+        assertEquals("sk-kimi", hit.apiKey)
+    }
+
+    fun testEnvVarDashScope() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("DASHSCOPE_API_KEY" to "sk-qwen")).scan())
+        assertEquals(AiProvider.DASHSCOPE, hit.provider)
+    }
+
+    fun testEnvVarVolcengineArk() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("ARK_API_KEY" to "ark-key")).scan())
+        assertEquals(AiProvider.VOLCENGINE_ARK, hit.provider)
+    }
+
+    fun testEnvVarGitHubModelsToken() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("GITHUB_MODELS_TOKEN" to "ghp_test")).scan())
+        assertEquals(AiProvider.GITHUB_MODELS, hit.provider)
+        assertEquals("ghp_test", hit.apiKey)
+    }
+
+    fun testEnvVarGitHubTokenIsIgnored() = runBlocking {
+        // `GITHUB_TOKEN` belongs to the gh CLI; it must not hijack detection.
+        val result = scanner(env = mapOf("GITHUB_TOKEN" to "ghp_gh_cli")).scan()
+        assertTrue("GITHUB_TOKEN must be ignored, got $result", result is DetectionResult.Miss)
+    }
+
+    fun testEnvVarAliasZhipu() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf("GLM_API_KEY" to "glm-key")).scan())
+        assertEquals(AiProvider.ZHIPU, hit.provider)
+        assertEquals("glm-key", hit.apiKey)
+    }
+
+    fun testAzureOpenAIEndpointIsTrimmed() = runBlocking {
+        val hit = expectHit(scanner(env = mapOf(
+            "AZURE_OPENAI_API_KEY" to "azure-key",
+            "AZURE_OPENAI_ENDPOINT" to "  https://my-resource.openai.azure.com/  "
+        )).scan())
+        assertEquals(AiProvider.AZURE_OPENAI, hit.provider)
+        assertEquals("https://my-resource.openai.azure.com", hit.baseUrl)
+    }
+
+    fun testEnvVarPrecedenceKeepsOpenAI() = runBlocking {
+        // OPENAI_API_KEY is probed before GITHUB_MODELS_TOKEN, so it stays primary.
+        val result = scanner(env = mapOf(
+            "OPENAI_API_KEY" to "sk-openai",
+            "GITHUB_MODELS_TOKEN" to "ghp_test"
+        )).scan()
+        assertTrue("expected MultipleFound", result is DetectionResult.MultipleFound)
+        val multi = result as DetectionResult.MultipleFound
+        assertEquals(AiProvider.OPENAI, multi.primary.provider)
+    }
+
     // -------------------------------------------------------------------------
     // Probe 2 — CLI tool configs
     // -------------------------------------------------------------------------
 
-    fun testCodexCliConfig() = runBlocking {
+    fun testCodexAuthJson() = runBlocking {
+        val fs = fakeFs(
+            "$fakeHome/.codex/auth.json" to """{"OPENAI_API_KEY":"sk-codex-auth"}"""
+        )
+        val hit = expectHit(scanner(fs = fs).scan())
+        assertEquals(AiProvider.OPENAI, hit.provider)
+        assertEquals("sk-codex-auth", hit.apiKey)
+        assertEquals("~/.codex/auth.json", hit.sourceLabel)
+    }
+
+    fun testCodexLegacyConfigJson() = runBlocking {
         val fs = fakeFs(
             "$fakeHome/.codex/config.json" to """
                 {"openai":{"api_key":"sk-codex-key","base_url":"https://api.openai.com/v1"}}
@@ -87,11 +177,24 @@ class CredentialScannerTest : EasyApiLightCodeInsightFixtureTestCase() {
 
     fun testClaudeCredentialsJson() = runBlocking {
         val fs = fakeFs(
-            "$fakeHome/.claude/credentials.json" to """{"claudeApiKey":"sk-ant-from-claude"}"""
+            "$fakeHome/.claude/.credentials.json" to """{"claudeApiKey":"sk-ant-from-claude"}"""
         )
         val hit = expectHit(scanner(fs = fs).scan())
         assertEquals(AiProvider.ANTHROPIC, hit.provider)
         assertEquals("sk-ant-from-claude", hit.apiKey)
+        assertEquals("~/.claude/.credentials.json", hit.sourceLabel)
+    }
+
+    fun testClaudeCodeOAuthTokenIsIgnored() = runBlocking {
+        // Claude Code stores an OAuth session here; it cannot be used as an
+        // Anthropic API key, so the scanner must not pre-fill it.
+        val fs = fakeFs(
+            "$fakeHome/.claude/.credentials.json" to """
+                {"claudeAiOauth":{"accessToken":"oauth-token","refreshToken":"refresh"}}
+            """.trimIndent()
+        )
+        val result = scanner(fs = fs).scan()
+        assertTrue("OAuth token must not produce a hit, got $result", result is DetectionResult.Miss)
     }
 
     fun testClaudeCredentialsXDGVariant() = runBlocking {
@@ -130,6 +233,14 @@ class CredentialScannerTest : EasyApiLightCodeInsightFixtureTestCase() {
         assertEquals(AiProvider.ANTHROPIC, hit.provider)
     }
 
+    fun testCursorCredentialsWindowsPath() = runBlocking {
+        val path = "$fakeHome/AppData/Roaming/Cursor/User/globalStorage/cursor.credentials"
+        val fs = fakeFs(path to """{"openai":"sk-cursor-win"}""")
+        val hit = expectHit(scanner(fs = fs).scan())
+        assertEquals(AiProvider.OPENAI, hit.provider)
+        assertEquals("sk-cursor-win", hit.apiKey)
+    }
+
     // -------------------------------------------------------------------------
     // Probe 3 — Running local servers
     // -------------------------------------------------------------------------
@@ -139,15 +250,44 @@ class CredentialScannerTest : EasyApiLightCodeInsightFixtureTestCase() {
         val hit = expectHit(scanner(httpProbe = httpProbe).scan())
         assertEquals(AiProvider.OLLAMA, hit.provider)
         assertNull(hit.apiKey)
-        assertEquals("http://localhost:11434/v1", hit.baseUrl)
+        // The Ollama SDK appends `/api/chat`, so no `/v1` here.
+        assertEquals("http://localhost:11434", hit.baseUrl)
+    }
+
+    fun testLMStudioLocalServer() = runBlocking {
+        val httpProbe = FakeLocalhostHttpProbe(reachable = mapOf("http://localhost:1234/v1/models" to true))
+        val hit = expectHit(scanner(httpProbe = httpProbe).scan())
+        assertEquals(AiProvider.LM_STUDIO, hit.provider)
+        assertNull(hit.apiKey)
+        assertEquals("http://localhost:1234/v1", hit.baseUrl)
     }
 
     fun testLiteLLMLocalServer() = runBlocking {
-        val httpProbe = FakeLocalhostHttpProbe(reachable = mapOf("http://localhost:4000" to true))
+        val httpProbe = FakeLocalhostHttpProbe(reachable = mapOf("http://localhost:4000/v1/models" to true))
         val hit = expectHit(scanner(httpProbe = httpProbe).scan())
         assertEquals(AiProvider.CUSTOM, hit.provider)
         assertNull(hit.apiKey)
         assertEquals("http://localhost:4000/v1", hit.baseUrl)
+    }
+
+    fun testVllmLocalServer() = runBlocking {
+        val httpProbe = FakeLocalhostHttpProbe(reachable = mapOf(
+            "http://localhost:8000/v1/models" to true,
+            "http://localhost:8000/version" to true
+        ))
+        val hit = expectHit(scanner(httpProbe = httpProbe).scan())
+        assertEquals(AiProvider.CUSTOM, hit.provider)
+        assertEquals("http://localhost:8000/v1", hit.baseUrl)
+    }
+
+    fun testPort8000WithoutVllmVersionEndpointIsNotDetected() = runBlocking {
+        // A dev server that answers `/v1/models` but has no vLLM `/version`
+        // endpoint must not be mistaken for vLLM.
+        val httpProbe = FakeLocalhostHttpProbe(reachable = mapOf(
+            "http://localhost:8000/v1/models" to true
+        ))
+        val result = scanner(httpProbe = httpProbe).scan()
+        assertTrue("expected Miss, got $result", result is DetectionResult.Miss)
     }
 
     // -------------------------------------------------------------------------

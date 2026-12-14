@@ -596,9 +596,9 @@ appear in **both** guides.
 |---|---|
 | `AIService` | The only abstraction: `chat(AiChatRequest): AiChatResponse`, `testConnection()` |
 | `AiModels` | The DTOs on that boundary: `AiChatRequest`, `AiMessage`, `AiToolSpec`, `AiToolCall`, `AiChatResponse`. No LangChain4j type appears here |
-| `AIServiceFactory` | The only place provider-specific LangChain4j classes appear. Anthropic / Gemini / Ollama / Azure OpenAI use their own models; everything else goes through `OpenAiChatModel` with a provider-specific base URL |
+| `AIServiceFactory` | The only place provider-specific LangChain4j classes appear. Anthropic / Gemini / Ollama / Azure OpenAI use their own models; everything else must be `openAiCompatible` and goes through `OpenAiChatModel` with a provider-specific base URL. Ollama's base URL is normalized to the server root (a persisted `/v1` from older installs is stripped) |
 | `LangChain4jAIService` | DTO ↔ LangChain4j adaptation. `withTimeout` must wrap `withContext(Dispatchers.IO)` — the blocking SDK call has no suspension point, so the timeout would never fire otherwise |
-| `AiProvider` | The provider catalog: each entry carries `displayName`, `defaultBaseUrl`, `defaultModel`, `requiresApiKey`, `openAiCompatible`, `contextWindow` |
+| `AiProvider` | The provider catalog: each entry carries `displayName`, `defaultBaseUrl`, `defaultModel`, `requiresApiKey`, `openAiCompatible`, `contextWindow`, and `requiresBaseUrl` (set only for Azure OpenAI, whose user-supplied endpoint is mandatory) |
 | `AiRuntimeConfig` | `provider`, `baseUrl`, `apiKey`, `model`, `requestTimeoutSec`, `maxRequests`, `contextWindow`, `loopSafety`; `load(project)` falls back per field to the provider defaults and returns `null` when a key is required but missing |
 | `AiApiKeyStore` | API key in IntelliJ's `PasswordSafe`. The service name deliberately matches the legacy `PasswordStorage` derivation — do not switch to `generateServiceName` |
 | `MessageTokens` | `contextWindowToBudget = clamp((window − 4000) × 0.4, 2000, 64000)`; `trimToTokenBudget` keeps the leading system block, the last user message, and the last tool-call/tool-result group intact |
